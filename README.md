@@ -1,169 +1,79 @@
 # IPL Team Performance Analysis
 
-A Python-based statistical analysis project that explores **Indian Premier League (IPL) team scoring patterns, performance trends, and match conditions** using historical match data. The project applies exploratory data analysis, hypothesis testing, statistical inference, and regression modeling to identify changes in scoring behavior across IPL seasons.
+A Python statistical and sports analytics project analyzing **Indian Premier League (IPL) scoring evolution, run rates, franchise consistency, and toss outcomes** across `1,243` matches (`2,480` regulation innings, `2008 - 2026`) sourced from official [Cricsheet](https://cricsheet.org/) open match records.
 
-## Project Overview
+![IPL Seasonal Scoring Trend](visuals/ipl_seasonal_scoring_trend.png)
 
-This project analyzes IPL match and ball-by-ball data to study team scoring performance across different seasons and match conditions. Two datasets containing match-level and match-information data are combined and transformed to calculate team-level scores, run rates, match periods, playoff indicators, and home/away status.
+## Objectives & Key Improvements
 
-The analysis compares IPL scoring patterns across:
+- **Reproducible Open Data Pipeline (`src/ipl_analysis.py`, `src/cli.py`)**: Migrated data loading from deprecated private S3 links (`HTTP 403`) to official Cricsheet IPL CSV2 records (`all_matches.csv` + per-match `_info.csv` metadata) with local `--zip` execution support.
+- **Corrected Cricket Scoring & Run-Rate Formulas**: Computes full team totals (`runs_off_bat + extras`) and true legal-ball run rates (`wides == 0 and noballs == 0`), excluding Super Over tie-breakers (`innings in (1, 2)`) and normalizing franchise rebrands (`Delhi Daredevils -> Delhi Capitals`, `Kings XI Punjab -> Punjab Kings`, `Royal Challengers Bangalore -> Royal Challengers Bengaluru`).
+- **Statistical Inference & Trend Modeling**: Combines Shapiro-Wilk normality tests, Mann-Whitney U period tests, Cohen's `d` effect size, 1,000-iteration bootstrap confidence intervals, and OLS linear trend modeling across seasons.
+- **Franchise Consistency & Toss Analytics**: Benchmarks active franchises (`min 30 innings`) on win percentage, average score, score standard deviation, and toss/chasing conversion.
 
-* Pre-2018 vs Post-2018 seasons
-* Playoff vs league matches
-* Home vs away matches
-* Different IPL teams
-* IPL seasons over time
+---
 
-## Key Analysis
+## Verified Findings (`1,243` Matches, `2008 - 2026`)
 
-* **Data Cleaning & Feature Engineering**
+| Metric | Pre-2018 (`n = 1,270` innings) | Post-2018 (`n = 1,210` innings) | Comparison |
+| --- | ---: | ---: | --- |
+| **Mean Regulation Innings Score** | `152.87 runs` | `171.31 runs` | **`+18.43 runs`** (`95% Bootstrap CI: [15.89, 20.85]`) |
+| **Mean True Legal-Ball Run Rate** | `8.04 RPO` | `8.95 RPO` | **`+0.91 RPO`** |
+| **Mann-Whitney U Test** | `U = 528,071.0` | - | **`p = 2.03e-41`** (`Cohen's d = 0.556`) |
+| **OLS Seasonal Trend** | `R² = 0.7409` | `+1.88 runs / season` | `F-test p = 2.25e-06` |
 
-  * Combined match-level and match-information datasets.
-  * Converted match dates into datetime format.
-  * Calculated total runs scored by each team per match.
-  * Created run-rate and season/year features.
-  * Classified matches into Pre-2018 and Post-2018 periods.
-  * Created playoff and home/away indicators.
+### Franchise Leaderboard Highlights (`Min 30 Innings`)
 
-* **Exploratory Data Analysis**
+| Franchise | Innings | Wins | Win Rate | Mean Score +/- Std Dev | Mean RPO |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| **Gujarat Titans** | `77` | `47` | `61.04%` | `178.48 +/- 32.25` | `9.19` |
+| **Chennai Super Kings** | `265` | `148` | `55.85%` | `164.49 +/- 31.03` | `8.46` |
+| **Mumbai Indians** | `291` | `155` | `53.26%` | `163.57 +/- 31.80` | `8.52` |
+| **Kolkata Knight Riders** | `278` | `140` | `50.36%` | `156.86 +/- 35.72` | `8.42` |
+| **Royal Challengers Bengaluru** | `286` | `143` | `50.00%` | `161.86 +/- 37.69` | `8.62` |
 
-  * Examined scoring distributions using histograms, KDE plots, boxplots, and violin plots.
-  * Compared team scoring performance across different match types.
-  * Analyzed seasonal scoring trends.
-  * Compared performance of major IPL teams over time.
+Across `1,218` completed matches with a named winner, **toss winners chose to field `66.50%` of the time**, teams chasing won **`54.19%`**, and winning the toss yielded only a **`51.56%`** match win rate.
 
-* **Normality Testing**
+![Franchise Win Rate and Consistency](visuals/ipl_team_comparison_and_consistency.png)
+![Period Distribution and Run Rate](visuals/ipl_period_and_run_rate.png)
 
-  * Applied the Shapiro–Wilk test to examine the distribution of team scores.
-  * The analysis found statistically significant departures from normality for both Pre-2018 and Post-2018 scoring distributions.
+---
 
-* **Hypothesis Testing**
-
-  * Used the **Mann–Whitney U test** to compare scoring and run-rate distributions.
-  * Compared playoff vs league match performance.
-  * Performed team-level comparisons where sufficient observations were available.
-  * Compared Pre-2018 and Post-2018 scoring patterns.
-
-* **Effect Size & Bootstrap Analysis**
-
-  * Calculated **Cohen's d** to measure the magnitude of the difference between scoring periods.
-  * Used bootstrap resampling to estimate a 95% confidence interval for the difference in average scores.
-
-* **Correlation Analysis**
-
-  * Examined relationships between total runs, run rate, season/year, and home/away status.
-  * Generated a correlation matrix and heatmap.
-
-* **Linear Regression**
-
-  * Built an OLS regression model to analyze the relationship between IPL season and average team scoring.
-  * The model achieved an **R² of 0.647**, indicating that approximately 64.7% of the variation in seasonal average scoring was explained by the linear time trend.
-  * The year coefficient was **1.3488**, indicating an estimated upward trend in average team scoring over the analyzed period.
-
-## Key Findings
-
-The analysis found a statistically significant difference between Pre-2018 and Post-2018 scoring distributions, with a Mann–Whitney U test p-value of approximately **1.45 × 10⁻¹⁷**. The calculated Cohen's d was **0.39**, indicating a moderate effect size.
-
-Bootstrap analysis estimated the mean scoring difference at approximately **11.91 runs**, with a **95% confidence interval of 9.39–14.81 runs**. This supports the observed increase in scoring between the two periods.
-
-The regression analysis also identified a significant positive relationship between season/year and average team scoring, with **R² = 0.647** and a statistically significant model p-value of **0.000172**.
-
-The notebook's interpretation indicates that IPL scoring has generally increased over the years, while home teams show a relatively small scoring advantage. It also notes that scoring distributions do not exhibit extreme volatility.
-
-## Technologies Used
-
-* **Python**
-* **Pandas** – Data manipulation and analysis
-* **NumPy** – Numerical computation
-* **Matplotlib** – Data visualization
-* **Seaborn** – Statistical visualization
-* **SciPy** – Statistical tests and distributions
-* **Statsmodels** – OLS regression analysis
-* **Scikit-learn** – Resampling utilities
-
-## Statistical Techniques
-
-| Technique             | Purpose                                     |
-| --------------------- | ------------------------------------------- |
-| Shapiro–Wilk Test     | Test score distribution normality           |
-| Mann–Whitney U Test   | Compare two independent score distributions |
-| Cohen's d             | Measure effect size                         |
-| Bootstrap Resampling  | Estimate confidence intervals               |
-| Correlation Analysis  | Identify relationships between variables    |
-| OLS Linear Regression | Model scoring trends over seasons           |
-
-## Project Workflow
+## Repository Structure
 
 ```text
-IPL Match & Ball-by-Ball Data
-            ↓
-     Data Loading
-            ↓
-   Data Cleaning & Merging
-            ↓
-   Feature Engineering
-            ↓
-  ┌─────────┴──────────┐
-  ↓                    ↓
-EDA & Visualization   Statistical Testing
-  ↓                    ↓
-Team/Season Trends    Mann–Whitney U
-Playoff Analysis      Shapiro–Wilk
-Home/Away Analysis    Cohen's d
-  └─────────┬──────────┘
-            ↓
-   Bootstrap Analysis
-            ↓
-   Correlation Analysis
-            ↓
-    Linear Regression
-            ↓
-  Performance Insights
-```
-
-## Dataset Features
-
-The processed dataset includes variables such as:
-
-* `match_id`
-* `batting_team`
-* `total_runs`
-* `date`
-* `venue`
-* `team1`
-* `team2`
-* `Period`
-* `run_rate`
-* `year`
-* `is_playoff`
-* `home_team`
-* `away_team`
-
-The analysis also filters teams based on a minimum of **10 matches in both periods**, resulting in eight qualifying teams for the period comparison.
-
-## Project Structure
-
-```text
-IPL-Team-Performance-Analysis/
-│
+IPL_Team_Performance_Analysis/
+├── .github/workflows/ci.yml
+├── src/
+│   ├── __init__.py
+│   ├── ipl_analysis.py
+│   └── cli.py
+├── tests/
+│   └── test_ipl_analysis.py
+├── visuals/
+│   ├── ipl_seasonal_scoring_trend.png
+│   ├── ipl_team_comparison_and_consistency.png
+│   └── ipl_period_and_run_rate.png
 ├── Sneha_Dixit_IPL_Team_Performance_Analysis.ipynb
+├── pyproject.toml
+├── requirements.txt
 └── README.md
 ```
 
-## How to Run
-
-1. Clone the repository.
-2. Open `Sneha_Dixit_IPL_Team_Performance_Analysis.ipynb` in Jupyter Notebook or Google Colab.
-3. Install the required libraries:
+## Setup & Execution
 
 ```bash
-pip install pandas numpy matplotlib seaborn scipy statsmodels scikit-learn
+python -m venv .venv
+source .venv/bin/activate  # Windows: .venv\Scripts\activate
+pip install -r requirements.txt pytest ruff
+
+# Run lint & tests
+ruff check src/ tests/
+pytest tests/ -v
+
+# Download official Cricsheet IPL CSV2 zip and regenerate outputs & charts
+python -m src.cli
 ```
 
-4. Run the notebook cells sequentially.
-
-> **Note:** The notebook loads the IPL datasets from a remote data source, so an active internet connection may be required when running the data-loading cells.
-
-## Objective
-
-The primary objective of this project is to demonstrate how **statistical analysis and data science techniques can be applied to sports data** to identify scoring trends, compare team performance, test hypotheses, quantify differences, and model how IPL scoring has evolved over time.
+## Data Attribution
+Match and ball-by-ball records analyzed via `src/cli.py` are provided as Open Data by [Cricsheet](https://cricsheet.org/) (`https://cricsheet.org/downloads/ipl_csv2.zip`).
