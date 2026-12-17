@@ -9,6 +9,7 @@ A Python statistical and sports analytics project analyzing **Indian Premier Lea
 - **Reproducible Open Data Pipeline (`src/ipl_analysis.py`, `src/cli.py`)**: Migrated data loading from deprecated private S3 links (`HTTP 403`) to official Cricsheet IPL CSV2 records (`all_matches.csv` + per-match `_info.csv` metadata) with local `--zip` execution support.
 - **Corrected Cricket Scoring & Run-Rate Formulas**: Computes full team totals (`runs_off_bat + extras`) and true legal-ball run rates (`wides == 0 and noballs == 0`), excluding Super Over tie-breakers (`innings in (1, 2)`) and normalizing franchise rebrands (`Delhi Daredevils -> Delhi Capitals`, `Kings XI Punjab -> Punjab Kings`, `Royal Challengers Bangalore -> Royal Challengers Bengaluru`).
 - **Statistical Inference & Trend Modeling**: Combines Shapiro-Wilk normality tests, Mann-Whitney U period tests, Cohen's `d` effect size, 1,000-iteration bootstrap confidence intervals, and OLS linear trend modeling across seasons.
+- **Phase-Level Scoring Breakdown (`compute_phase_scoring`)**: Splits regulation innings into Powerplay (`Overs 1-6`), Middle (`Overs 7-15`), and Death (`Overs 16-20`) phases to isolate boundary-rate (`4s + 6s`) and run-rate acceleration between eras.
 - **Franchise Consistency & Toss Analytics**: Benchmarks active franchises (`min 30 innings`) on win percentage, average score, score standard deviation, and toss/chasing conversion.
 
 ---
@@ -34,6 +35,15 @@ A Python statistical and sports analytics project analyzing **Indian Premier Lea
 
 Across `1,218` completed matches with a named winner, **toss winners chose to field `66.50%` of the time**, teams chasing won **`54.19%`**, and winning the toss yielded only a **`51.56%`** match win rate.
 
+### Match Phase Evolution (`Pre-2018` vs `Post-2018`)
+
+| Innings Phase | Pre-2018 RPO (Boundary %) | Post-2018 RPO (Boundary %) | Era Delta |
+| --- | ---: | ---: | ---: |
+| **Powerplay (`Overs 1-6`)** | `7.52` (`18.57%`) | `8.68` (`22.30%`) | **`+1.16 RPO`** |
+| **Middle Overs (`Overs 7-15`)** | `7.56` (`13.08%`) | `8.35` (`15.50%`) | **`+0.79 RPO`** |
+| **Death Overs (`Overs 16-20`)** | `9.68` (`19.36%`) | `10.45` (`22.20%`) | **`+0.77 RPO`** |
+
+![IPL Phase Scoring Evolution](visuals/ipl_phase_scoring.png)
 ![Franchise Win Rate and Consistency](visuals/ipl_team_comparison_and_consistency.png)
 ![Period Distribution and Run Rate](visuals/ipl_period_and_run_rate.png)
 
@@ -53,7 +63,8 @@ IPL_Team_Performance_Analysis/
 ├── visuals/
 │   ├── ipl_seasonal_scoring_trend.png
 │   ├── ipl_team_comparison_and_consistency.png
-│   └── ipl_period_and_run_rate.png
+│   ├── ipl_period_and_run_rate.png
+│   └── ipl_phase_scoring.png
 ├── Sneha_Dixit_IPL_Team_Performance_Analysis.ipynb
 ├── pyproject.toml
 ├── requirements.txt

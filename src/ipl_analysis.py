@@ -139,8 +139,8 @@ def compute_statistical_comparison(innings_df: pd.DataFrame, seed: int = 42) -> 
     rng = np.random.default_rng(seed)
     pre_samp = pre if len(pre) <= 500 else rng.choice(pre, size=500, replace=False)
     post_samp = post if len(post) <= 500 else rng.choice(post, size=500, replace=False)
-    _, pre_shapiro_p = shapiro(pre_samp)
-    _, post_shapiro_p = shapiro(post_samp)
+    pre_shapiro_p = float(shapiro(pre_samp)[1]) if len(pre_samp) >= 3 else None
+    post_shapiro_p = float(shapiro(post_samp)[1]) if len(post_samp) >= 3 else None
 
     u_stat, mwu_p = mannwhitneyu(pre, post, alternative="two-sided")
 
@@ -179,8 +179,8 @@ def compute_statistical_comparison(innings_df: pd.DataFrame, seed: int = 42) -> 
         "post_2018_mean_rr": round(
             float(innings_df[innings_df["period"] == "Post-2018"]["run_rate"].mean()), 2
         ),
-        "shapiro_pre_p": float(pre_shapiro_p),
-        "shapiro_post_p": float(post_shapiro_p),
+        "shapiro_pre_p": pre_shapiro_p,
+        "shapiro_post_p": post_shapiro_p,
         "mannwhitney_u": float(u_stat),
         "mannwhitney_p": float(mwu_p),
         "cohens_d": round(cohens_d, 3),
@@ -230,3 +230,45 @@ def compute_toss_and_innings_stats(matches_df: pd.DataFrame) -> dict[str, float]
         "chose_field_pct": round(float(field_pct), 2),
         "chase_win_pct": round(float(chased_wins), 2),
     }
+
+
+PHASE_ORDER = ["Powerplay (1-6)", "Middle (7-15)", "Death (16-20)"]
+
+
+def compute_phase_scoring(deliveries: pd.DataFrame, matches_df: pd.DataFrame) -> pd.DataFrame:
+    """Compute Powerplay (1-6), Middle (7-15), and Death (16-20) run rates across eras."""
+    reg = deliveries[deliveries["innings"].isin([1, 2])].copy()
+    over_idx = pd.to_numeric(reg["ball"].astype(str).str.split(".").str[0], errors="coerce")
+    reg["over_idx"] = over_idx
+    reg = reg[reg["over_idx"].between(0, 19, inclusive="both")].copy()
+    reg["phase"] = np.select(
+        [reg["over_idx"] <= 5, reg["over_idx"] <= 14],
+        ["Powerplay (1-6)", "Middle (7-15)"],
+        default="Death (16-20)",
+    )
+    reg["delivery_runs"] = reg["runs_off_bat"].fillna(0) + reg["extras"].fillna(0)
+    reg["is_legal_ball"] = (reg["wides"].fillna(0) == 0) & (reg["noballs"].fillna(0) == 0)
+    reg["is_boundary"] = reg["runs_off_bat"].fillna(0).isin([4, 6])
+
+    merged = reg.merge(
+        matches_df[["match_id_int", "year"]],
+        left_on="match_id",
+        right_on="match_id_int",
+        how="inner",
+    )
+    merged["period"] = np.where(merged["year"] < 2018, "Pre-2018", "Post-2018")
+
+    agg = (
+        merged.groupby(["period", "phase"], as_index=False)
+        .agg(
+            total_runs=("delivery_runs", "sum"),
+            legal_balls=("is_legal_ball", "sum"),
+            boundaries=("is_boundary", "sum"),
+        )
+    )
+    agg = agg[agg["legal_balls"] > 0].copy()
+    agg["run_rate"] = agg["total_runs"] / (agg["legal_balls"] / 6.0)
+    agg["boundary_rate_pct"] = (agg["boundaries"] / agg["legal_balls"]) * 100.0
+    agg["phase"] = pd.Categorical(agg["phase"], categories=PHASE_ORDER, ordered=True)
+    agg["period"] = pd.Categorical(agg["period"], categories=["Pre-2018", "Post-2018"], ordered=True)
+    return agg.sort_values(["phase", "period"]).reset_index(drop=True)

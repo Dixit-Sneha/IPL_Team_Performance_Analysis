@@ -14,7 +14,9 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 
 from src.ipl_analysis import (
+    PHASE_ORDER,
     build_innings_summary,
+    compute_phase_scoring,
     compute_statistical_comparison,
     compute_team_leaderboard,
     compute_toss_and_innings_stats,
@@ -34,9 +36,11 @@ def run_pipeline(zip_path: Path, out_dir: Path, visuals_dir: Path, seed: int = 4
     stats = compute_statistical_comparison(innings_df, seed=seed)
     leaderboard = compute_team_leaderboard(innings_df, min_innings=30)
     toss_stats = compute_toss_and_innings_stats(matches_df)
+    phase_df = compute_phase_scoring(deliveries, matches_df)
 
     seasonal = stats.pop("seasonal_table")
     leaderboard.to_csv(out_dir / "team_leaderboard.csv", index=False)
+    phase_df.to_csv(out_dir / "phase_scoring_summary.csv", index=False)
 
     # Figure 1: Seasonal Mean Innings Runs + OLS Linear Fit
     fig1, ax1 = plt.subplots(figsize=(10, 4.8), dpi=150)
@@ -124,6 +128,30 @@ def run_pipeline(zip_path: Path, out_dir: Path, visuals_dir: Path, seed: int = 4
     fig3.savefig(visuals_dir / "ipl_period_and_run_rate.png", bbox_inches="tight")
     plt.close(fig3)
 
+    # Figure 4: Powerplay / Middle / Death Phase Run-Rate Evolution
+    fig4, ax4 = plt.subplots(figsize=(9.5, 4.8), dpi=150)
+    sns.barplot(
+        data=phase_df,
+        x="phase",
+        y="run_rate",
+        hue="period",
+        order=PHASE_ORDER,
+        hue_order=["Pre-2018", "Post-2018"],
+        palette={"Pre-2018": "#4a4842", "Post-2018": "#a8432a"},
+        ax=ax4,
+    )
+    for container in ax4.containers:
+        ax4.bar_label(container, fmt="%.2f", padding=3, fontsize=9)
+    ax4.set_title("IPL Run-Rate Shift by Match Phase (Pre-2018 vs Post-2018)")
+    ax4.set_xlabel("Innings Phase")
+    ax4.set_ylabel("Runs per Over (RPO)")
+    ax4.set_ylim(0, float(phase_df["run_rate"].max()) * 1.18)
+    ax4.grid(axis="y", alpha=0.25)
+    ax4.legend(title="Era")
+    fig4.tight_layout()
+    fig4.savefig(visuals_dir / "ipl_phase_scoring.png", bbox_inches="tight")
+    plt.close(fig4)
+
     summary = {
         "matches_count": len(matches_df),
         "regulation_innings_count": len(innings_df),
@@ -131,6 +159,17 @@ def run_pipeline(zip_path: Path, out_dir: Path, visuals_dir: Path, seed: int = 4
         "year_max": int(innings_df["year"].max()),
         "statistical_comparison": stats,
         "toss_and_innings": toss_stats,
+        "phase_scoring": [
+            {
+                "period": str(row["period"]),
+                "phase": str(row["phase"]),
+                "total_runs": int(row["total_runs"]),
+                "legal_balls": int(row["legal_balls"]),
+                "run_rate": round(float(row["run_rate"]), 2),
+                "boundary_rate_pct": round(float(row["boundary_rate_pct"]), 2),
+            }
+            for _, row in phase_df.iterrows()
+        ],
         "top_franchises": [
             {
                 "team": str(row["batting_team_norm"]),

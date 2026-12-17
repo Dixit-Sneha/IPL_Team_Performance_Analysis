@@ -7,6 +7,7 @@ import pandas as pd
 
 from src.ipl_analysis import (
     build_innings_summary,
+    compute_phase_scoring,
     compute_statistical_comparison,
     compute_team_leaderboard,
     normalize_team_name,
@@ -74,3 +75,21 @@ def test_statistical_comparison_and_leaderboard(tmp_path: Path):
     assert stats["post_2018_mean_runs"] > stats["pre_2018_mean_runs"]
     lb = compute_team_leaderboard(innings, min_innings=1)
     assert set(lb["batting_team_norm"]) == {"Delhi Capitals", "Mumbai Indians"}
+
+
+def test_compute_phase_scoring_classifies_overs_and_periods():
+    deliveries = pd.DataFrame(
+        [
+            {"match_id": 1, "innings": 1, "ball": 0.1, "runs_off_bat": 4, "extras": 0, "wides": 0, "noballs": 0},
+            {"match_id": 1, "innings": 1, "ball": 7.2, "runs_off_bat": 1, "extras": 0, "wides": 0, "noballs": 0},
+            {"match_id": 1, "innings": 1, "ball": 18.4, "runs_off_bat": 6, "extras": 0, "wides": 0, "noballs": 0},
+            {"match_id": 2, "innings": 1, "ball": 1.1, "runs_off_bat": 6, "extras": 0, "wides": 0, "noballs": 0},
+            {"match_id": 2, "innings": 1, "ball": 10.5, "runs_off_bat": 2, "extras": 0, "wides": 0, "noballs": 0},
+            {"match_id": 2, "innings": 1, "ball": 19.2, "runs_off_bat": 4, "extras": 1, "wides": 1, "noballs": 0},
+        ]
+    )
+    matches = pd.DataFrame([{"match_id_int": 1, "year": 2015}, {"match_id_int": 2, "year": 2024}])
+    phase_df = compute_phase_scoring(deliveries, matches)
+    assert set(phase_df["phase"]) == {"Powerplay (1-6)", "Middle (7-15)", "Death (16-20)"}
+    pre_pp = phase_df[(phase_df["period"] == "Pre-2018") & (phase_df["phase"] == "Powerplay (1-6)")].iloc[0]
+    assert abs(float(pre_pp["run_rate"]) - 24.0) < 1e-6
